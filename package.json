@@ -17,6 +17,7 @@
     "deploy:api:push": "./scripts/railway-deploy.sh",
     "go-live": "./scripts/go-live.sh",
     "smoke": "./scripts/smoke-prod.sh",
+    "smoke:custom-domain": "./scripts/smoke-custom-domain.sh",
     "cleanup-deploys": "./scripts/cleanup-test-deploys.sh",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },

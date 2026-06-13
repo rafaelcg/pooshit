@@ -23,6 +23,7 @@ Updated May 22, 2026. **v1 free tier is live.**
 
 - [ ] **Fresh-machine smoke** — `./scripts/smoke-fresh.sh`
 - [ ] **Production smoke** — `./scripts/smoke-prod.sh`
+- [ ] **Custom subdomain E2E** — `./scripts/smoke-custom-domain.sh`
 - [ ] **Verify deploys land in `pooshit` project** — `./scripts/verify-railway-project.sh`
 - [ ] **Verify 24h TTL cleanup** — `./scripts/test-ttl-cleanup.sh`
 - [ ] **Orphan cleanup** — `./scripts/cleanup-test-deploys.sh`

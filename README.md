@@ -74,6 +74,7 @@ See [DEPLOY.md](./DEPLOY.md) for Railway setup and [HANDOVER.md](./HANDOVER.md) 
 | `npm run deploy:api:push` | Redeploy API |
 | `npm run deploy:web` | Deploy landing to Cloudflare Pages |
 | `./scripts/smoke-prod.sh` | Production smoke tests |
+| `./scripts/smoke-custom-domain.sh` | Subdomain routing E2E (deploy → `*.pooshit.dev` → content) |
 | `./scripts/smoke-fresh.sh` | Fresh-machine test (published npm only) |
 | `./scripts/verify-railway-project.sh` | Confirm deploys land in `pooshit` project |
 | `./scripts/test-ttl-cleanup.sh` | Verify 24h TTL cleanup (mutates prod TTL briefly) |
