@@ -11,6 +11,7 @@ export const deploys = sqliteTable("deploys", {
     .default("pending"),
   stack: text("stack").notNull(),
   ipHash: text("ip_hash"),
+  deviceId: text("device_id"),
   userId: text("user_id"),
   plan: text("plan", { enum: ["free", "pro"] })
     .notNull()

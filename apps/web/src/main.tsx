@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
+import { DeploymentsApp } from "./deployments/deployments-app";
 import { DocsApp } from "./docs/docs-app";
 import { LegalShell } from "./legal/legal-shell";
 import { PrivacyPage } from "./legal/privacy";
@@ -37,6 +38,9 @@ function Root() {
   }
   if (path === "/privacy") {
     return <PrivacyRoute />;
+  }
+  if (path === "/deployments") {
+    return <DeploymentsApp />;
   }
   return <App />;
 }

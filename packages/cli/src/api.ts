@@ -1,10 +1,36 @@
-import type { DeployStatus } from "./config.js";
+import type { DeploySummary, DeployStatus } from "./config.js";
 import { getCliConfig } from "./config.js";
+
+async function parseJsonResponse<T>(
+  response: Response,
+  fallbackMessage: string,
+): Promise<T> {
+  const text = await response.text();
+  let body: (T & { error?: string }) | null = null;
+  try {
+    body = JSON.parse(text) as T & { error?: string };
+  } catch {
+    // non-JSON response (proxy error page, etc.)
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      body?.error ?? (text.slice(0, 200) || `${fallbackMessage} (${response.status})`),
+    );
+  }
+
+  if (!body) {
+    throw new Error(`${fallbackMessage} — invalid response from server`);
+  }
+
+  return body;
+}
 
 export async function uploadDeploy(options: {
   buffer: Buffer;
   stack: string;
   deployToken?: string;
+  deviceId?: string;
 }): Promise<DeployStatus> {
   const { apiUrl } = getCliConfig();
   const formData = new FormData();
@@ -17,27 +43,16 @@ export async function uploadDeploy(options: {
   if (options.deployToken) {
     formData.append("deployToken", options.deployToken);
   }
+  if (options.deviceId) {
+    formData.append("deviceId", options.deviceId);
+  }
 
   const response = await fetch(`${apiUrl}/v1/deploy`, {
     method: "POST",
     body: formData,
   });
 
-  const text = await response.text();
-  let body: DeployStatus & { error?: string };
-  try {
-    body = JSON.parse(text) as DeployStatus & { error?: string };
-  } catch {
-    throw new Error(
-      text.slice(0, 200) || `Upload failed (${response.status})`,
-    );
-  }
-
-  if (!response.ok) {
-    throw new Error(body.error ?? `Upload failed (${response.status})`);
-  }
-
-  return body;
+  return parseJsonResponse<DeployStatus>(response, "Upload failed");
 }
 
 export async function pollDeployStatus(
@@ -79,23 +94,18 @@ export async function pollDeployStatus(
 export async function fetchDeployByToken(token: string): Promise<DeployStatus> {
   const { apiUrl } = getCliConfig();
   const response = await fetch(`${apiUrl}/v1/deploy/token/${encodeURIComponent(token)}`);
-  const body = (await response.json()) as DeployStatus & { error?: string };
-
-  if (!response.ok) {
-    throw new Error(body.error ?? `Deploy not found (${response.status})`);
-  }
-
-  return body;
+  return parseJsonResponse<DeployStatus>(response, "Deploy not found");
 }
 
-export async function listDeploys(): Promise<DeployStatus[]> {
+export async function listDeploys(deviceId?: string): Promise<DeploySummary[]> {
   const { apiUrl } = getCliConfig();
-  const response = await fetch(`${apiUrl}/v1/deploys`);
-  const body = (await response.json()) as { deploys?: DeployStatus[]; error?: string };
-
-  if (!response.ok) {
-    throw new Error(body.error ?? `Failed to list deploys (${response.status})`);
-  }
+  const response = await fetch(`${apiUrl}/v1/deploys`, {
+    headers: deviceId ? { "x-pooshit-device-id": deviceId } : undefined,
+  });
+  const body = await parseJsonResponse<{ deploys?: DeploySummary[] }>(
+    response,
+    "Failed to list deploys",
+  );
 
   return body.deploys ?? [];
 }
@@ -106,13 +116,7 @@ export async function destroyDeploy(deployToken: string): Promise<DeployStatus> 
     `${apiUrl}/v1/deploy/token/${encodeURIComponent(deployToken)}`,
     { method: "DELETE" },
   );
-  const body = (await response.json()) as DeployStatus & { error?: string };
-
-  if (!response.ok) {
-    throw new Error(body.error ?? `Destroy failed (${response.status})`);
-  }
-
-  return body;
+  return parseJsonResponse<DeployStatus>(response, "Destroy failed");
 }
 
 export async function fetchDeployLogs(options: {
@@ -128,16 +132,10 @@ export async function fetchDeployLogs(options: {
     : `${apiUrl}/v1/deploy/token/${encodeURIComponent(options.deployToken)}/logs?lines=${lines}`;
 
   const response = await fetch(path);
-
-  const body = (await response.json()) as {
+  const body = await parseJsonResponse<{
     logs?: string;
     serviceName?: string | null;
-    error?: string;
-  };
-
-  if (!response.ok) {
-    throw new Error(body.error ?? `Failed to fetch logs (${response.status})`);
-  }
+  }>(response, "Failed to fetch logs");
 
   return {
     logs: body.logs ?? "",

@@ -22,6 +22,12 @@ export function generateId(): string {
   return randomBytes(12).toString("hex");
 }
 
+const DEVICE_ID_PATTERN = /^anon_[a-f0-9]{16,64}$/;
+
+export function isValidDeviceId(value: string | null | undefined): value is string {
+  return typeof value === "string" && DEVICE_ID_PATTERN.test(value);
+}
+
 export function buildUrl(slug: string, domain: string): string {
   return `https://${slug}.${domain}`;
 }

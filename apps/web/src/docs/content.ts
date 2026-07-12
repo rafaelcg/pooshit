@@ -140,10 +140,24 @@ export const cliCommands: CliCommand[] = [
     summary: "List your deploys",
     usage: "npx pooshit list [options]",
     description:
-      "Shows deploys associated with your network (by IP hash on the free tier). Also lists locally linked directories from ~/.pooshit/deploys.json.",
+      "Shows deploys associated with this machine (anonymous device id, with an IP-hash fallback on old CLI versions). Also lists locally linked directories from ~/.pooshit/deploys.json.",
     status: "available",
     options: [{ flag: "--json", description: "Output machine-readable JSON" }],
     examples: ["npx pooshit list", "npx pooshit list --json"],
+  },
+  {
+    id: "deployments",
+    name: "deployments",
+    summary: "See all your deploys on the web",
+    usage: "npx pooshit deployments [options]",
+    description:
+      "Opens pooshit.dev/deployments in your browser with everything this machine has shipped — status, URL, and expiry per project. Uses the anonymous device id stored in ~/.pooshit/device.json (created on your first deploy; no account needed). Alias: dashboard.",
+    status: "available",
+    options: [
+      { flag: "--no-open", description: "Print the URL without opening a browser" },
+      { flag: "--json", description: "Output machine-readable JSON" },
+    ],
+    examples: ["npx pooshit deployments", "npx pooshit deployments --no-open"],
   },
   {
     id: "login",

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { getDeployTokenFromRequest } from "../lib/deploy-auth.js";
-import { generateId } from "../lib/ids.js";
+import { generateId, isValidDeviceId } from "../lib/ids.js";
 import {
   createDeploy,
   DeployError,
@@ -8,6 +8,7 @@ import {
   getDeployByToken,
   getDeployLogs,
   getDeployStatus,
+  listDeploysForDevice,
   listDeploysForIp,
   saveUpload,
   type StackType,
@@ -21,6 +22,11 @@ deployRoutes.post("/deploy", async (c) => {
     const file = formData.get("archive");
     const stack = (formData.get("stack") as StackType | null) ?? "generic";
     const deployToken = formData.get("deployToken") as string | null;
+    const rawDeviceId = formData.get("deviceId");
+    const deviceId =
+      typeof rawDeviceId === "string" && isValidDeviceId(rawDeviceId)
+        ? rawDeviceId
+        : undefined;
 
     if (!(file instanceof File)) {
       return c.json({ error: "Missing archive file" }, 400);
@@ -42,6 +48,7 @@ deployRoutes.post("/deploy", async (c) => {
       stack,
       ip,
       deployToken: deployToken ?? undefined,
+      deviceId,
     });
 
     return c.json(result, 202);
@@ -63,7 +70,15 @@ function getRequestIp(c: { req: { header: (name: string) => string | undefined }
 }
 
 deployRoutes.get("/deploys", async (c) => {
-  const deploys = await listDeploysForIp(getRequestIp(c));
+  // Device id comes from the CLI (header) or the web dashboard (query).
+  // The query form avoids a CORS preflight from the browser.
+  const deviceId =
+    c.req.header("x-pooshit-device-id") ?? c.req.query("device") ?? null;
+
+  const deploys = isValidDeviceId(deviceId)
+    ? await listDeploysForDevice(deviceId)
+    : await listDeploysForIp(getRequestIp(c));
+
   return c.json({ deploys });
 });
 

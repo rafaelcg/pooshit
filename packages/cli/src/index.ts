@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { Command } from "commander";
 import {
   runDeploy,
+  runDeployments,
   runDestroy,
   runInit,
   runLink,
@@ -78,6 +79,16 @@ program
   });
 
 program.command("open").description("Open the live URL in your browser").action(runOpen);
+
+program
+  .command("deployments")
+  .alias("dashboard")
+  .description("See all your deploys on the web")
+  .option("--no-open", "Print the URL without opening a browser")
+  .option("--json", "Output JSON")
+  .action(async (options: { open?: boolean; json?: boolean }) => {
+    await runDeployments({ json: options.json, noOpen: options.open === false });
+  });
 
 program.command("upgrade").description("Upgrade to Pooshit Pro").action(runUpgrade);
 

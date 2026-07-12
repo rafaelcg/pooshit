@@ -39,6 +39,9 @@ export interface DeployStatusResponse {
   stack: string;
 }
 
+/** List responses never include deploy tokens — a token authorizes redeploy/destroy. */
+export type DeploySummaryResponse = Omit<DeployStatusResponse, "deployToken">;
+
 export class DeployError extends Error {
   constructor(
     message: string,
@@ -94,6 +97,7 @@ export async function createDeploy(options: {
   stack: StackType;
   ip: string;
   deployToken?: string;
+  deviceId?: string;
   userId?: string;
   plan?: "free" | "pro";
 }): Promise<DeployStatusResponse> {
@@ -123,7 +127,7 @@ export async function createDeploy(options: {
       .limit(1);
 
     if (existing[0]) {
-      return redeployExisting(existing[0], options.tarballPath, options.stack);
+      return redeployExisting(existing[0], options.tarballPath, options.stack, options.deviceId);
     }
   }
 
@@ -163,6 +167,7 @@ export async function createDeploy(options: {
     status: "pending",
     stack: options.stack,
     ipHash,
+    deviceId: options.deviceId,
     userId: options.userId,
     plan,
     sizeBytes: options.sizeBytes,
@@ -202,11 +207,29 @@ async function redeployExisting(
   existing: Deploy,
   tarballPath: string,
   stack: StackType,
+  deviceId?: string,
 ): Promise<DeployStatusResponse> {
   const { db, deploys } = useDb();
+  const config = getConfig();
+
+  // Free deploys get a fresh TTL on redeploy — otherwise redeploying an
+  // expired (or nearly expired) deploy goes live with expiresAt already in
+  // the past and the next cleanup pass tears it straight back down.
+  const expiresAt =
+    existing.plan === "free"
+      ? new Date(Date.now() + config.freeTtlHours * 60 * 60 * 1000)
+      : existing.expiresAt;
+
   await db
     .update(deploys)
-    .set({ status: "building", stack, updatedAt: new Date(), errorMessage: null })
+    .set({
+      status: "building",
+      stack,
+      expiresAt,
+      deviceId: existing.deviceId ?? deviceId,
+      updatedAt: new Date(),
+      errorMessage: null,
+    })
     .where(eq(deploys.id, existing.id));
 
   void processDeployJob(existing.id, tarballPath, existing.slug, stack, {
@@ -229,7 +252,7 @@ async function redeployExisting(
     deployToken: existing.deployToken,
     status: "building",
     url: existing.url,
-    expiresAt: existing.expiresAt,
+    expiresAt,
     plan: existing.plan,
     errorMessage: null,
     stack,
@@ -378,7 +401,7 @@ export async function getDeployByToken(deployToken: string): Promise<DeployStatu
   return toStatusResponse(row);
 }
 
-export async function listDeploysForIp(ip: string): Promise<DeployStatusResponse[]> {
+export async function listDeploysForIp(ip: string): Promise<DeploySummaryResponse[]> {
   const { db, deploys } = useDb();
   const ipHash = hashIp(ip);
   const rows = await db
@@ -388,7 +411,21 @@ export async function listDeploysForIp(ip: string): Promise<DeployStatusResponse
     .orderBy(desc(deploys.createdAt))
     .limit(50);
 
-  return rows.map((row) => toStatusResponse(row));
+  return rows.map((row) => toSummaryResponse(row));
+}
+
+export async function listDeploysForDevice(
+  deviceId: string,
+): Promise<DeploySummaryResponse[]> {
+  const { db, deploys } = useDb();
+  const rows = await db
+    .select()
+    .from(deploys)
+    .where(eq(deploys.deviceId, deviceId))
+    .orderBy(desc(deploys.createdAt))
+    .limit(50);
+
+  return rows.map((row) => toSummaryResponse(row));
 }
 
 export async function destroyDeployByToken(
@@ -456,6 +493,11 @@ function toStatusResponse(row: {
     errorMessage: row.errorMessage,
     stack: row.stack,
   };
+}
+
+function toSummaryResponse(row: Parameters<typeof toStatusResponse>[0]): DeploySummaryResponse {
+  const { deployToken: _deployToken, ...summary } = toStatusResponse(row);
+  return summary;
 }
 
 export async function cleanupExpiredDeploys(): Promise<number> {

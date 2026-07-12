@@ -19,6 +19,7 @@ export const deploys = pgTable(
       .default("pending"),
     stack: text("stack").notNull(),
     ipHash: text("ip_hash"),
+    deviceId: text("device_id"),
     userId: text("user_id"),
     plan: text("plan", { enum: ["free", "pro"] })
       .notNull()
@@ -39,6 +40,7 @@ export const deploys = pgTable(
   (table) => [
     index("idx_deploys_status_expires").on(table.status, table.expiresAt),
     index("idx_deploys_ip_hash").on(table.ipHash),
+    index("idx_deploys_device_id").on(table.deviceId),
     index("idx_deploys_deploy_token").on(table.deployToken),
   ],
 );

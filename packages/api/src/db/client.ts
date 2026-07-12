@@ -83,6 +83,15 @@ function runSqliteMigrations(): void {
   const path = getSqlitePath();
   const sqlite = new Database(path);
   sqlite.exec(SQLITE_MIGRATION_SQL);
+
+  // SQLite has no ADD COLUMN IF NOT EXISTS — guard via pragma
+  const columns = sqlite
+    .pragma("table_info(deploys)") as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "device_id")) {
+    sqlite.exec("ALTER TABLE deploys ADD COLUMN device_id TEXT;");
+  }
+  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_deploys_device_id ON deploys(device_id);");
+
   sqlite.close();
 }
 
@@ -104,6 +113,7 @@ const SQLITE_MIGRATION_SQL = `
       status TEXT NOT NULL DEFAULT 'pending',
       stack TEXT NOT NULL,
       ip_hash TEXT,
+      device_id TEXT,
       user_id TEXT,
       plan TEXT NOT NULL DEFAULT 'free',
       railway_project_id TEXT,
@@ -145,6 +155,7 @@ const POSTGRES_MIGRATION_SQL = `
       status TEXT NOT NULL DEFAULT 'pending',
       stack TEXT NOT NULL,
       ip_hash TEXT,
+      device_id TEXT,
       user_id TEXT,
       plan TEXT NOT NULL DEFAULT 'free',
       railway_project_id TEXT,
@@ -173,9 +184,12 @@ const POSTGRES_MIGRATION_SQL = `
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    ALTER TABLE deploys ADD COLUMN IF NOT EXISTS device_id TEXT;
+
     CREATE INDEX IF NOT EXISTS idx_deploys_status_expires ON deploys(status, expires_at);
     CREATE INDEX IF NOT EXISTS idx_deploys_ip_hash ON deploys(ip_hash);
     CREATE INDEX IF NOT EXISTS idx_deploys_deploy_token ON deploys(deploy_token);
+    CREATE INDEX IF NOT EXISTS idx_deploys_device_id ON deploys(device_id);
   `;
 
 // Re-export schema types for services — sqlite schema is the canonical TS shape

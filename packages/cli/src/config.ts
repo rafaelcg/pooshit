@@ -1,11 +1,15 @@
 export interface PooshitCliConfig {
   apiUrl: string;
+  webUrl: string;
 }
 
 export function getCliConfig(): PooshitCliConfig {
   return {
     apiUrl: (
       process.env.POOSHIT_API_URL ?? "https://api.pooshit.dev"
+    ).replace(/\/$/, ""),
+    webUrl: (
+      process.env.POOSHIT_WEB_URL ?? "https://pooshit.dev"
     ).replace(/\/$/, ""),
   };
 }
@@ -21,6 +25,9 @@ export interface DeployStatus {
   errorMessage: string | null;
   stack: string;
 }
+
+/** What `GET /v1/deploys` returns — no deploy tokens in list responses. */
+export type DeploySummary = Omit<DeployStatus, "deployToken">;
 
 export interface LocalDeployState {
   id: string;

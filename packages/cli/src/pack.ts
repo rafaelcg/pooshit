@@ -7,7 +7,7 @@ import {
   statSync,
 } from "node:fs";
 import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { readPooshitIgnore } from "./state.js";
 
 const DEFAULT_IGNORE = [
@@ -24,7 +24,7 @@ const DEFAULT_IGNORE = [
   ".railway",
   "*.log",
   ".env",
-  ".env.local",
+  ".env.*",
 ];
 
 export interface PackResult {
@@ -70,9 +70,10 @@ async function collectFiles(
 
   for (const entry of entries) {
     const fullPath = join(dir, entry.name);
-    const relPath = relative(root, fullPath);
+    // ignore patterns are posix-style; normalize Windows separators
+    const relPath = relative(root, fullPath).split(sep).join("/");
 
-    if (ig.ignores(relPath)) {
+    if (ig.ignores(relPath) || (entry.isDirectory() && ig.ignores(`${relPath}/`))) {
       continue;
     }
 

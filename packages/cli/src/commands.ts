@@ -3,7 +3,9 @@ import ora from "ora";
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import { fetchDeployByToken, destroyDeploy, fetchDeployLogs, listDeploys, pollDeployStatus, uploadDeploy } from "./api.js";
+import { getCliConfig } from "./config.js";
 import { detectProject } from "./detect.js";
+import { getOrCreateDeviceId } from "./device.js";
 import { formatBytes, packProject, preflight } from "./pack.js";
 import { clearLocalDeployContext, loadProjectConfig, persistDeployContext, resolveDeployContext, saveProjectConfig, generateProjectId } from "./project.js";
 import { listAllLocalDeploys, removeDeployForCwd, saveDeployState } from "./state.js";
@@ -37,6 +39,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
 
   const existing = await resolveDeployContext(cwd, { token: options.token });
   const deployToken = options.token ?? existing?.deployToken;
+  const deviceId = await getOrCreateDeviceId();
 
   let statusIndex = 0;
   const packSpinner = options.json
@@ -59,6 +62,7 @@ export async function runDeploy(options: DeployOptions): Promise<void> {
       buffer: packed.buffer,
       stack: detected.stack,
       deployToken,
+      deviceId,
     });
 
     if (packSpinner) {
@@ -395,7 +399,11 @@ export async function runList(options: { json?: boolean }): Promise<void> {
   const spinner = options.json ? null : ora({ text: "fetching deploys…", color: "cyan" }).start();
 
   try {
-    const [remote, local] = await Promise.all([listDeploys(), listAllLocalDeploys()]);
+    const deviceId = await getOrCreateDeviceId();
+    const [remote, local] = await Promise.all([
+      listDeploys(deviceId),
+      listAllLocalDeploys(),
+    ]);
     spinner?.stop();
 
     if (options.json) {
@@ -404,7 +412,7 @@ export async function runList(options: { json?: boolean }): Promise<void> {
     }
 
     printBanner();
-    console.log("  Deploys from this network (last 50):");
+    console.log("  Your deploys (last 50):");
     console.log();
 
     if (remote.length === 0) {
@@ -430,6 +438,9 @@ export async function runList(options: { json?: boolean }): Promise<void> {
     }
 
     console.log();
+    console.log("  see them on the web → npx pooshit deployments");
+    console.log("  want to host them for real? → npx pooshit upgrade  ($9.99/mo)");
+    console.log();
   } catch (error) {
     spinner?.fail("failed to list deploys");
     const message = error instanceof Error ? error.message : "Unknown error";
@@ -439,5 +450,35 @@ export async function runList(options: { json?: boolean }): Promise<void> {
     }
     printError(message);
     process.exit(1);
+  }
+}
+
+export async function runDeployments(options: {
+  json?: boolean;
+  noOpen?: boolean;
+}): Promise<void> {
+  const { webUrl } = getCliConfig();
+  const deviceId = await getOrCreateDeviceId();
+  // Fragment (not query) so the id never appears in server or CDN logs.
+  const dashboardUrl = `${webUrl}/deployments#${deviceId}`;
+
+  if (options.json) {
+    printJson({ url: dashboardUrl, deviceId });
+    return;
+  }
+
+  printBanner();
+  console.log("  Your deployments dashboard:");
+  console.log();
+  console.log(`  →  ${dashboardUrl}`);
+  console.log();
+
+  if (!options.noOpen) {
+    try {
+      await open(dashboardUrl);
+    } catch {
+      console.log("  (couldn't open a browser — copy the URL above)");
+      console.log();
+    }
   }
 }
