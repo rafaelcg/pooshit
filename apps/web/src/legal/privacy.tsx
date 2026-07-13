@@ -4,7 +4,7 @@ export function PrivacyPage() {
       <header className="legal-header">
         <a href="/">← pooshit</a>
         <h1>Privacy Policy</h1>
-        <p className="legal-updated">Last updated: May 21, 2026</p>
+        <p className="legal-updated">Last updated: July 13, 2026</p>
       </header>
 
       <section>
@@ -12,6 +12,12 @@ export function PrivacyPage() {
         <p>When you run <code>npx pooshit</code>, we may store:</p>
         <ul>
           <li>A hashed version of your IP address (for rate limits and abuse prevention)</li>
+          <li>
+            An anonymous device identifier, generated randomly on your first run and
+            stored in <code>~/.pooshit/device.json</code>. It groups deploys from the
+            same machine (for <code>pooshit list</code> and the deployments dashboard)
+            and contains no personal information. Delete the file to reset it.
+          </li>
           <li>Deploy metadata: slug, URL, upload size, stack type, expiry time</li>
           <li>Your project files, temporarily, while we deploy them to hosting infrastructure</li>
         </ul>

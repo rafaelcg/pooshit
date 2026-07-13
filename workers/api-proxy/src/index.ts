@@ -2,6 +2,8 @@ import * as Sentry from "@sentry/cloudflare";
 
 export interface Env {
   UPSTREAM_URL: string;
+  /** Must match EDGE_SHARED_SECRET on the API so it trusts our X-Forwarded-For. */
+  EDGE_SHARED_SECRET?: string;
   SENTRY_DSN?: string;
   CF_VERSION_METADATA?: { id: string };
 }
@@ -89,6 +91,10 @@ async function proxyToUpstream(
   headers.set("X-Forwarded-For", clientIp);
   headers.set("X-Real-IP", clientIp);
   headers.delete("cf-connecting-ip");
+  headers.delete("x-pooshit-edge-key");
+  if (env.EDGE_SHARED_SECRET) {
+    headers.set("X-Pooshit-Edge-Key", env.EDGE_SHARED_SECRET);
+  }
 
   const upstreamRequest = new Request(upstreamUrl, {
     method: request.method,

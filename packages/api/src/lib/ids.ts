@@ -1,7 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
+// Keyed hash — a plain sha256 of an IPv4 address is brute-forceable over the
+// whole address space, so without the secret it was effectively reversible.
 export function hashIp(ip: string): string {
-  return createHash("sha256").update(ip).digest("hex").slice(0, 16);
+  const secret = process.env.IP_HASH_SECRET?.trim() || "pooshit-ip-hash-v2";
+  return createHmac("sha256", secret).update(ip).digest("hex").slice(0, 16);
 }
 
 export function generateSlug(): string {

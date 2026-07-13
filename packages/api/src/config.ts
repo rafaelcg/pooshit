@@ -35,6 +35,7 @@ export interface PooshitConfig {
   useCliLogin: boolean;
   mockDeploys: boolean;
   allowedOrigins: string[] | "*";
+  edgeSharedSecret: string | undefined;
   hetznerStaticEnabled: boolean;
   hetznerSshHost: string | undefined;
   hetznerSshPort: number;
@@ -81,6 +82,7 @@ export function getConfig(): PooshitConfig {
         !useCliLogin &&
         process.env.NODE_ENV !== "production"),
     allowedOrigins,
+    edgeSharedSecret: process.env.EDGE_SHARED_SECRET?.trim() || undefined,
     hetznerStaticEnabled: process.env.HETZNER_STATIC_ENABLED === "true",
     hetznerSshHost: process.env.HETZNER_SSH_HOST?.trim() || undefined,
     hetznerSshPort: Number(process.env.HETZNER_SSH_PORT ?? 22),

@@ -141,40 +141,39 @@ export async function createDeploy(options: {
       ? new Date(Date.now() + config.freeTtlHours * 60 * 60 * 1000)
       : null;
 
-  let unique = false;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const collision = await db
-      .select({ id: deploys.id })
-      .from(deploys)
-      .where(eq(deploys.slug, slug))
-      .limit(1);
-    if (!collision[0]) {
-      unique = true;
-      break;
+  // Insert directly and retry on slug collision — a select-then-insert
+  // check races with concurrent deploys grabbing the same slug.
+  const now = new Date();
+  let inserted = false;
+  for (let attempt = 0; attempt < 5 && !inserted; attempt++) {
+    try {
+      await db.insert(deploys).values({
+        id,
+        slug,
+        deployToken,
+        status: "pending",
+        stack: options.stack,
+        ipHash,
+        deviceId: options.deviceId,
+        userId: options.userId,
+        plan,
+        sizeBytes: options.sizeBytes,
+        expiresAt,
+        createdAt: now,
+        updatedAt: now,
+      });
+      inserted = true;
+    } catch (error) {
+      if (!isSlugCollision(error)) {
+        throw error;
+      }
+      slug = generateSlug();
     }
-    slug = generateSlug();
   }
 
-  if (!unique) {
+  if (!inserted) {
     throw new DeployError("Failed to generate unique slug", 500);
   }
-
-  const now = new Date();
-  await db.insert(deploys).values({
-    id,
-    slug,
-    deployToken,
-    status: "pending",
-    stack: options.stack,
-    ipHash,
-    deviceId: options.deviceId,
-    userId: options.userId,
-    plan,
-    sizeBytes: options.sizeBytes,
-    expiresAt,
-    createdAt: now,
-    updatedAt: now,
-  });
 
   void processDeployJob(id, options.tarballPath, slug, options.stack, {
     deployToken,
@@ -201,6 +200,16 @@ export async function createDeploy(options: {
     errorMessage: null,
     stack: options.stack,
   });
+}
+
+function isSlugCollision(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  // sqlite: "UNIQUE constraint failed: deploys.slug"
+  // postgres: 'duplicate key value violates unique constraint "deploys_slug_key"'
+  const message = `${error.message} ${(error as { constraint_name?: string }).constraint_name ?? ""}`;
+  return /unique/i.test(message) && /slug/i.test(message);
 }
 
 async function redeployExisting(

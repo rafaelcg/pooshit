@@ -1,6 +1,8 @@
 import { Hono } from "hono";
+import { getConfig } from "../config.js";
 import { getDeployTokenFromRequest } from "../lib/deploy-auth.js";
 import { generateId, isValidDeviceId } from "../lib/ids.js";
+import { getRequestIp } from "../lib/request-ip.js";
 import {
   createDeploy,
   DeployError,
@@ -18,6 +20,18 @@ export const deployRoutes = new Hono();
 
 deployRoutes.post("/deploy", async (c) => {
   try {
+    // Reject oversized bodies before formData() buffers them in memory.
+    const config = getConfig();
+    const maxBodyBytes = config.proMaxBytes + 16 * 1024 * 1024; // multipart overhead
+    const contentLength = Number(c.req.header("content-length"));
+    if (!Number.isFinite(contentLength)) {
+      return c.json({ error: "Content-Length header required" }, 411);
+    }
+    if (contentLength > maxBodyBytes) {
+      const limitMb = Math.round(config.proMaxBytes / 1024 / 1024);
+      return c.json({ error: `Upload too large (max ${limitMb} MB)` }, 413);
+    }
+
     const formData = await c.req.formData();
     const file = formData.get("archive");
     const stack = (formData.get("stack") as StackType | null) ?? "generic";
@@ -60,14 +74,6 @@ deployRoutes.post("/deploy", async (c) => {
     return c.json({ error: "Internal server error" }, 500);
   }
 });
-
-function getRequestIp(c: { req: { header: (name: string) => string | undefined } }): string {
-  return (
-    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
-    c.req.header("x-real-ip") ??
-    "127.0.0.1"
-  );
-}
 
 deployRoutes.get("/deploys", async (c) => {
   // Device id comes from the CLI (header) or the web dashboard (query).
